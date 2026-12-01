@@ -1,0 +1,345 @@
+/*
+ * Smart Travel Planner - Component 3: Implementation Submission (Phase 2)
+ * Student 1 Name: Rayha Batool | Reg No: F23BAMT003
+ * Student 2 Name: Fiza Komal | Reg No: F23BAMT005
+ * Course: Programming Fundamentals
+ */
+
+#include <iostream>
+#include <string>
+#include <iomanip>
+
+using namespace std;
+
+// Array sizes and input limits
+const int DESTINATION_COUNT = 4;
+const int ACTIVITY_COUNT = 5;
+const int MIN_TRAVELLERS = 1;
+const int MAX_TRAVELLERS = 10;
+const int MIN_DAYS = 1;
+const int MAX_DAYS = 30;
+const int FINISH_ACTIVITY_INPUT = 0;
+const int MIN_BUDGET = 1;
+
+// Main menu choices
+const int MENU_PLAN_TRIP = 1;
+const int MENU_VIEW_DESTINATIONS = 2;
+const int MENU_LOOKUP_ACTIVITY = 3;
+const int MENU_EXIT = 4;
+
+// Linear search: returns the matching index, or -1 if not found.
+int linearSearch(const string items[], int size, const string& target) {
+    for (int i = 0; i < size; i++) {
+        if (items[i] == target) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Displays all destinations using the parallel one-dimensional arrays.
+void displayDestinations(
+    const string destinationNames[],
+    const int accommodationRates[],
+    const int transportRates[],
+    const int foodRates[],
+    int size
+) {
+    cout << "\n--- Available Destinations (PKR) ---\n";
+    for (int i = 0; i < size; i++) {
+        cout << i + 1 << ". " << left << setw(8) << destinationNames[i]
+            << " | Accommodation: " << accommodationRates[i]
+            << "/room/night | Transport: " << transportRates[i]
+            << "/person | Food: " << foodRates[i] << "/person/day\n";
+    }
+}
+
+// Displays activity names and the prices for the selected destination row.
+void displayActivities(
+    const string activityNames[],
+    const int activityCosts[][ACTIVITY_COUNT],
+    int destinationIndex,
+    int activityCount
+) {
+    cout << "\n--- Activities (PKR per person) ---\n";
+    for (int i = 0; i < activityCount; i++) {
+        cout << i + 1 << ". " << activityNames[i]
+            << " - " << activityCosts[destinationIndex][i] << "\n";
+    }
+    cout << "Enter 1 to 5 to add an activity, or 0 to finish.\n";
+}
+
+// Validates and returns a destination number from 1 to 4.
+int getValidatedDestination() {
+    int destination;
+    while (true) {
+        cout << "Enter destination (1-4): ";
+        cin >> destination;
+        if (destination >= 1 && destination <= DESTINATION_COUNT) {
+            return destination - 1;
+        }
+        cout << "Invalid destination. Please enter a number from 1 to 4.\n";
+    }
+}
+
+// Validates and returns the number of travellers from 1 to 10.
+int getValidatedTravellers() {
+    int travellers;
+    while (true) {
+        cout << "Enter number of travellers (1-10): ";
+        cin >> travellers;
+        if (travellers >= MIN_TRAVELLERS && travellers <= MAX_TRAVELLERS) {
+            return travellers;
+        }
+        cout << "Invalid number of travellers. Please enter a value from 1 to 10.\n";
+    }
+}
+
+// Validates and returns trip duration from 1 to 30 days.
+int getValidatedDays() {
+    int days;
+    while (true) {
+        cout << "Enter trip duration in days (1-30): ";
+        cin >> days;
+        if (days >= MIN_DAYS && days <= MAX_DAYS) {
+            return days;
+        }
+        cout << "Invalid duration. Please enter days from 1 to 30.\n";
+    }
+}
+
+// Validates and returns a positive budget.
+int getValidatedBudget() {
+    int budget;
+    while (true) {
+        cout << "Enter budget in PKR (greater than 0): ";
+        cin >> budget;
+        if (budget >= MIN_BUDGET) {
+            return budget;
+        }
+        cout << "Invalid budget. Please enter a whole number greater than 0.\n";
+    }
+}
+
+// Calculates accommodation using the destination's rate from its 1D array.
+int calculateAccommodationCost(int destinationIndex, int travellers, int days,
+    const int accommodationRates[]) {
+    int nights = days - 1;
+    int rooms = (travellers + 1) / 2;
+    return rooms * nights * accommodationRates[destinationIndex];
+}
+
+// Calculates transport using the destination's rate from its 1D array.
+int calculateTransportCost(int destinationIndex, int travellers,
+    const int transportRates[]) {
+    return travellers * transportRates[destinationIndex];
+}
+
+// Calculates food using the destination's rate from its 1D array.
+int calculateFoodCost(int destinationIndex, int travellers, int days,
+    const int foodRates[]) {
+    return travellers * days * foodRates[destinationIndex];
+}
+
+// Processes the selected-activity array with the destination row of the 2D cost array.
+int calculateActivitiesCost(int destinationIndex, int travellers,
+    const bool selectedActivities[],
+    const int activityCosts[][ACTIVITY_COUNT],
+    int activityCount) {
+    int sumPerPerson = 0;
+    for (int i = 0; i < activityCount; i++) {
+        if (selectedActivities[i]) {
+            sumPerPerson += activityCosts[destinationIndex][i];
+        }
+    }
+    return travellers * sumPerPerson;
+}
+
+// Builds a comma-separated list from the selected-activity array.
+string getSelectedActivityNames(const string activityNames[],
+    const bool selectedActivities[], int activityCount) {
+    string selected = "";
+    for (int i = 0; i < activityCount; i++) {
+        if (selectedActivities[i]) {
+            if (!selected.empty()) {
+                selected += ", ";
+            }
+            selected += activityNames[i];
+        }
+    }
+    return selected;
+}
+
+// Prints whether the total cost is within or over the entered budget.
+void printBudgetStatus(int totalCost, int budget) {
+    if (totalCost <= budget) {
+        cout << "WITHIN BUDGET - remaining PKR " << budget - totalCost << "\n";
+    }
+    else {
+        cout << "OVER BUDGET - exceeded by PKR " << totalCost - budget << "\n";
+    }
+}
+
+// Displays the complete trip summary.
+void displayTripSummary(const string destinationNames[], int destinationIndex,
+    int travellers, int days, const string& selectedActivities,
+    int accommodationCost, int transportCost, int foodCost,
+    int activitiesCost, int totalCost, int budget) {
+    cout << "\n=== TRIP SUMMARY ===\n";
+    cout << "Destination: " << destinationNames[destinationIndex] << "\n";
+    cout << "Travellers: " << travellers << "\n";
+    cout << "Duration: " << days << " days\n";
+    cout << "Selected activities: "
+        << (selectedActivities.empty() ? "None" : selectedActivities) << "\n";
+    cout << "Accommodation: " << accommodationCost << " PKR\n";
+    cout << "Transport: " << transportCost << " PKR\n";
+    cout << "Food: " << foodCost << " PKR\n";
+    cout << "Activities: " << activitiesCost << " PKR\n";
+    cout << "Total estimated cost: " << totalCost << " PKR\n";
+    cout << "Budget: " << budget << " PKR\n";
+    printBudgetStatus(totalCost, budget);
+}
+
+// Plans a trip using the destination arrays and the 4 x 5 activity-cost array.
+void planTrip(const string destinationNames[], const int accommodationRates[],
+    const int transportRates[], const int foodRates[],
+    const string activityNames[],
+    const int activityCosts[][ACTIVITY_COUNT]) {
+    displayDestinations(destinationNames, accommodationRates, transportRates,
+        foodRates, DESTINATION_COUNT);
+
+    int destinationIndex = getValidatedDestination();
+    int travellers = getValidatedTravellers();
+    int days = getValidatedDays();
+
+    bool selectedActivities[ACTIVITY_COUNT] = { false };
+
+    while (true) {
+        displayActivities(activityNames, activityCosts, destinationIndex, ACTIVITY_COUNT);
+        int activityChoice;
+        cout << "Enter activity choice: ";
+        cin >> activityChoice;
+
+        if (activityChoice == FINISH_ACTIVITY_INPUT) {
+            break;
+        }
+
+        if (activityChoice < 1 || activityChoice > ACTIVITY_COUNT) {
+            cout << "Invalid activity choice. Please enter 1 to 5, or 0 to finish.\n";
+            continue;
+        }
+
+        int activityIndex = activityChoice - 1;
+        if (selectedActivities[activityIndex]) {
+            cout << "Activity is already added.\n";
+            continue;
+        }
+        selectedActivities[activityIndex] = true;
+    }
+
+    int budget = getValidatedBudget();
+    int accommodationCost = calculateAccommodationCost(
+        destinationIndex, travellers, days, accommodationRates);
+    int transportCost = calculateTransportCost(
+        destinationIndex, travellers, transportRates);
+    int foodCost = calculateFoodCost(destinationIndex, travellers, days, foodRates);
+    int activitiesCost = calculateActivitiesCost(
+        destinationIndex, travellers, selectedActivities, activityCosts, ACTIVITY_COUNT);
+    int totalCost = accommodationCost + transportCost + foodCost + activitiesCost;
+    string selectedNames = getSelectedActivityNames(
+        activityNames, selectedActivities, ACTIVITY_COUNT);
+
+    displayTripSummary(destinationNames, destinationIndex, travellers, days,
+        selectedNames, accommodationCost, transportCost, foodCost,
+        activitiesCost, totalCost, budget);
+}
+
+// Looks up a destination and activity by name using linear search, then shows its cost.
+void lookupActivityCost(const string destinationNames[], const string activityNames[],
+    const int activityCosts[][ACTIVITY_COUNT]) {
+    string destination, activity;
+    cout << "Enter destination name: ";
+    cin >> destination;
+
+    int destinationIndex = linearSearch(destinationNames, DESTINATION_COUNT, destination);
+    if (destinationIndex == -1) {
+        cout << "Destination not found.\n";
+        return;
+    }
+
+    cout << "Enter activity name: ";
+    cin >> activity;
+    int activityIndex = linearSearch(activityNames, ACTIVITY_COUNT, activity);
+    if (activityIndex == -1) {
+        cout << "Activity not found.\n";
+        return;
+    }
+
+    cout << "Cost: PKR " << activityCosts[destinationIndex][activityIndex]
+        << " per person\n";
+}
+
+// Displays the menu and returns the user's choice.
+int displayAndGetMenuChoice() {
+    int choice;
+    cout << "\n=== SMART TRAVEL PLANNER ===\n";
+    cout << "1. Plan a trip\n";
+    cout << "2. View available destinations\n";
+    cout << "3. Look up activity cost\n";
+    cout << "4. Exit\n";
+    cout << "Enter your choice: ";
+    cin >> choice;
+    return choice;
+}
+
+int main() {
+    // Parallel 1D arrays: matching indices describe the same destination/activity.
+    const string destinationNames[DESTINATION_COUNT] = {
+        "Murree", "Hunza", "Swat", "Naran"
+    };
+    const int accommodationRates[DESTINATION_COUNT] = {
+        9000, 12000, 8000, 10000
+    };
+    const int transportRates[DESTINATION_COUNT] = {
+        4000, 15000, 6000, 8000
+    };
+    const int foodRates[DESTINATION_COUNT] = {
+        3000, 3000, 2000, 2500
+    };
+    const string activityNames[ACTIVITY_COUNT] = {
+        "Sightseeing", "Hiking", "Boating", "Museum", "Adventure"
+    };
+
+    // 2D array: rows are destinations and columns are activities.
+    const int activityCosts[DESTINATION_COUNT][ACTIVITY_COUNT] = {
+        { 500, 1000, 800, 300, 1500 },
+        { 700, 1200, 1500, 400, 2000 },
+        { 400, 900, 1000, 350, 1800 },
+        { 600, 1500, 1200, 300, 2200 }
+    };
+
+    while (true) {
+        int choice = displayAndGetMenuChoice();
+
+        if (choice == MENU_PLAN_TRIP) {
+            planTrip(destinationNames, accommodationRates, transportRates,
+                foodRates, activityNames, activityCosts);
+        }
+        else if (choice == MENU_VIEW_DESTINATIONS) {
+            displayDestinations(destinationNames, accommodationRates,
+                transportRates, foodRates, DESTINATION_COUNT);
+        }
+        else if (choice == MENU_LOOKUP_ACTIVITY) {
+            lookupActivityCost(destinationNames, activityNames, activityCosts);
+        }
+        else if (choice == MENU_EXIT) {
+            cout << "Goodbye! Thank you for using Smart Travel Planner.\n";
+            break;
+        }
+        else {
+            cout << "Invalid choice. Please enter 1, 2, 3, or 4.\n";
+        }
+    }
+
+    return 0;
+}
